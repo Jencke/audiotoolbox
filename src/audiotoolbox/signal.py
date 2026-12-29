@@ -67,9 +67,6 @@ class Signal(
     ):
         """Create new objects."""
         obj = super().__new__(cls, n_channels, duration, fs, dtype)
-        obj.stats = SignalStats(obj)
-        obj.time_frequency = TimeFrequency(obj)
-        obj.viz = Visualization(obj)
         return cast(Signal, obj)
 
     def __array_finalize__(self, obj):
@@ -87,11 +84,32 @@ class Signal(
         else:
             # When copying or slicing
             self.time_offset = getattr(obj, "time_offset", None)
-            self.stats = SignalStats(self)
-            self.time_frequency = TimeFrequency(self)
-            self.viz = Visualization(self)
 
         return obj
+
+    @property
+    def stats(self) -> SignalStats:
+        """Statistical properties of the signal."""
+        if not hasattr(self, "_stats") or self._stats.sig is not self:
+            self._stats = SignalStats(self)
+        return self._stats
+
+    @property
+    def time_frequency(self) -> TimeFrequency:
+        """Time-frequency analysis methods for the signal."""
+        if (
+            not hasattr(self, "_time_frequency")
+            or self._time_frequency.sig is not self
+        ):
+            self._time_frequency = TimeFrequency(self)
+        return self._time_frequency
+
+    @property
+    def viz(self) -> Visualization:
+        """Visualization methods for the signal."""
+        if not hasattr(self, "_viz") or self._viz.sig is not self:
+            self._viz = Visualization(self)
+        return self._viz
 
     @property
     def time(self):

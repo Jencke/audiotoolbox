@@ -838,3 +838,48 @@ def test_convolve_singleton_dim_in_overlap():
         axis=1,
     )
     testing.assert_allclose(np.asarray(out).reshape(ref.shape), ref, atol=1e-9)
+
+
+def test_lazy_helper_properties_not_instantiated_on_init_or_slice():
+    import copy
+
+    sig = Signal(2, 100e-3, 48000)
+    assert "_stats" not in sig.__dict__
+    assert "_time_frequency" not in sig.__dict__
+    assert "_viz" not in sig.__dict__
+
+    sliced = sig[:100]
+    ch_view = sig.ch[0]
+    copied = sig.copy()
+    for view in (sliced, ch_view, copied):
+        assert "_stats" not in view.__dict__
+        assert "_time_frequency" not in view.__dict__
+        assert "_viz" not in view.__dict__
+
+    # First access instantiates and caches per signal/view
+    stats_obj = sig.stats
+    tf_obj = sig.time_frequency
+    viz_obj = sig.viz
+    assert sig.stats is stats_obj
+    assert sig.time_frequency is tf_obj
+    assert sig.viz is viz_obj
+    assert stats_obj.sig is sig
+    assert tf_obj.sig is sig
+    assert viz_obj.sig is sig
+
+    # Views get their own helper instances bound to the view
+    assert sliced.stats is not stats_obj
+    assert sliced.stats.sig is sliced
+    assert sliced.time_frequency is not tf_obj
+    assert sliced.time_frequency.sig is sliced
+    assert sliced.viz is not viz_obj
+    assert sliced.viz.sig is sliced
+
+    # Shallow copy with pre-populated __dict__ still rebinds helpers to the new object
+    shallow = copy.copy(sig)
+    assert shallow.stats is not stats_obj
+    assert shallow.stats.sig is shallow
+    assert shallow.time_frequency is not tf_obj
+    assert shallow.time_frequency.sig is shallow
+    assert shallow.viz is not viz_obj
+    assert shallow.viz.sig is shallow
